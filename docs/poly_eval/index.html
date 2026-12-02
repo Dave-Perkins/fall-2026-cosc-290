@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Standalone copy of demos/poly_eval/index.html for GitHub Pages. Regenerate it when that file changes. -->
+<style>
+  :root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  body { margin: 0; }
+  img { max-width: 100%; }
+  [hidden] { display: none !important; }
+</style>
+<title>Polynomial Evaluator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  /* Layout: the idea across the top. Left, the three things you type (list, mod, x) and the answer.
+     Right, the square of every number from 1 to mod - 1.
+     Light only, on purpose: it is projected in a classroom. Same type as the other demos. */
+  :root {
+    --bg: #f6f7f5;
+    --surface: #ffffff;
+    --fg: #1d2420;
+    --muted: #5d6963;
+    --line: #d6dcd8;
+    --node: #eef1ee;
+    --node-line: #8e9a93;
+    --blue: #1c5a9e;
+    --blue-tint: #dbe7f4;
+    --red-tint: #f3dcd9;
+    --red-ink: #8a2a23;
+    --green-tint: #dcebe2;
+    --green-ink: #1f5a40;
+    --question: #e6ebe7;
+    --question-line: #c5cec8;
+    --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+    --font-mono: "IBM Plex Mono", "SF Mono", Menlo, Consolas, monospace;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.45; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 16px 40px; display: grid; gap: 14px; }
+  p { margin: 0; }
+  sup { font-size: 0.72em; line-height: 0; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 12px; min-width: 0; align-content: start; }
+  .question { background: var(--question); border-color: var(--question-line); font-size: 1.25rem; line-height: 1.4; text-wrap: pretty; }
+  .question b { font-weight: 600; }
+  .lbl { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+  .hint { color: var(--muted); font-size: 0.9rem; }
+
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .side { display: grid; gap: 14px; min-width: 0; }
+  @media (max-width: 760px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+
+  button, input { font: inherit; color: inherit; }
+  button { background: var(--surface); border: 1px solid var(--node-line); border-radius: 6px; padding: 0 14px; min-height: 44px; cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: var(--bg); font-weight: 600; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  input { background: var(--surface); border: 1px solid var(--node-line); border-radius: 6px; padding: 0 12px; min-height: 48px; font-family: var(--font-mono); font-size: 1.2rem; font-weight: 500; width: 100%; min-width: 0; }
+  .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+  .seg button { flex: 1 1 150px; }
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  .fieldcol { display: grid; gap: 6px; min-width: 0; }
+  .stepper { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 6px; }
+  .stepper button { padding: 0; min-height: 48px; font-family: var(--font-mono); font-size: 1.3rem; font-weight: 600; }
+
+  .poly { font-family: var(--font-mono); font-size: 1.15rem; overflow-wrap: anywhere; line-height: 1.7; }
+  .big { font-family: var(--font-mono); font-size: 1.9rem; font-weight: 600; overflow-wrap: anywhere; line-height: 1.4; }
+  .big .ans { color: var(--blue); }
+  .note { font-family: var(--font-mono); font-size: 0.95rem; color: var(--muted); overflow-wrap: anywhere; }
+  .bad { background: var(--red-tint); color: var(--red-ink); border-radius: 6px; padding: 8px 10px; }
+
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-family: var(--font-body); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+  th .raw { text-transform: none; letter-spacing: 0; font-family: var(--font-mono); }
+  tfoot td { border-bottom: 0; font-weight: 600; }
+  tfoot .ans { color: var(--blue); }
+
+  .values { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+  .values button { padding: 4px 2px; min-height: 52px; display: grid; gap: 0; justify-items: center; align-content: center; background: var(--node); border-color: transparent; font-family: var(--font-mono); line-height: 1.25; }
+  .values .x { font-size: 0.85rem; color: var(--muted); }
+  .values .v { font-weight: 600; }
+  .values button.zero { background: var(--green-tint); color: var(--green-ink); }
+  .values button.zero .x { color: var(--green-ink); }
+  .values button.now { border-color: var(--blue); background: var(--blue-tint); box-shadow: inset 0 0 0 1px var(--blue); }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="panel question">
+    <p>A list of numbers is a polynomial in disguise: each number is a <b>coefficient</b>. Type a list, choose a <b>mod</b>, choose an <b>x</b>, and see the value of the polynomial at that x.</p>
+  </div>
+
+  <div class="cols">
+    <div class="side">
+      <div class="panel">
+        <div class="fieldcol">
+          <label class="lbl" for="list">The list</label>
+          <input id="list" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" value="4 3 6 7 1">
+        </div>
+        <div class="seg" role="group" aria-label="Which end of the list is the constant term">
+          <button type="button" id="lowfirst" aria-pressed="true">Constant term first</button>
+          <button type="button" id="highfirst" aria-pressed="false">Highest power first</button>
+        </div>
+        <div class="pair">
+          <div class="fieldcol">
+            <label class="lbl" for="mod">Mod</label>
+            <input id="mod" type="text" inputmode="numeric" autocomplete="off" value="11" placeholder="none">
+          </div>
+          <div class="fieldcol">
+            <label class="lbl" for="x">x</label>
+            <div class="stepper">
+              <button type="button" id="xdown" aria-label="x minus 1">−</button>
+              <input id="x" type="text" inputmode="numeric" autocomplete="off" value="2">
+              <button type="button" id="xup" aria-label="x plus 1">+</button>
+            </div>
+          </div>
+        </div>
+        <p class="hint">Put spaces between the numbers. Leave the mod empty for ordinary arithmetic.</p>
+      </div>
+
+      <div class="panel">
+        <span class="lbl">The polynomial</span>
+        <p class="poly" id="poly"></p>
+        <span class="lbl">Its value</span>
+        <p class="big" id="answer" aria-live="polite"></p>
+        <p class="note" id="exact" hidden></p>
+        <p class="note" id="xnote" hidden></p>
+        <p class="bad" id="bad" hidden></p>
+      </div>
+    </div>
+
+    <div class="panel" id="allpanel">
+      <span class="lbl" id="alllbl">Squares</span>
+      <div class="values" id="values"></div>
+      <p class="hint" id="sqhint">Tap one to use that x.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var ZERO = BigInt(0), ONE = BigInt(1);
+  var MAX_ALL = 200;       // list the squares only when the mod is this small
+  var MAX_DIGITS = 40;     // show the value without the mod only when it is this short
+
+  // ---- arithmetic ---------------------------------------------------------
+  function mod(a, m) { var r = a % m; return r < ZERO ? r + m : r; }
+
+  // "4 3 6 7 1" -> { list: [4n, 3n, 6n, 7n, 1n] }, or { bad: "the piece that is not a whole number" }
+  function parseList(text) {
+    var pieces = text.split(/[\s,;]+/).filter(function (s) { return s !== ""; });
+    var list = [];
+    for (var i = 0; i < pieces.length; i++) {
+      var t = pieces[i].replace(/[−–]/g, "-");
+      if (!/^[-+]?\d+$/.test(t)) return { bad: pieces[i] };
+      list.push(BigInt(t));
+    }
+    return { list: list };
+  }
+  function parseInt1(text) {
+    var t = text.trim().replace(/[−–]/g, "-");
+    if (!/^[-+]?\d+$/.test(t)) return null;
+    return BigInt(t);
+  }
+
+  // coefs has the constant term first. m is a BigInt or null.
+  // Returns one row per power: the power of x and the term, both reduced when there is a mod.
+  function evaluate(coefs, x, m) {
+    var rows = [], sum = ZERO, pow = ONE;
+    var xr = m ? mod(x, m) : x;
+    for (var k = 0; k < coefs.length; k++) {
+      var term = coefs[k] * pow;
+      if (m) term = mod(term, m);
+      rows.push({ k: k, a: coefs[k], pow: pow, term: term });
+      sum += term;
+      pow = pow * xr;
+      if (m) pow = mod(pow, m);
+    }
+    return { rows: rows, sum: sum, value: m ? mod(sum, m) : sum };
+  }
+  function exactValue(coefs, x) {
+    var v = ZERO;
+    for (var k = coefs.length - 1; k >= 0; k--) v = v * x + coefs[k];
+    return v;
+  }
+  // -------------------------------------------------------------------------
+
+  function $(id) { return document.getElementById(id); }
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+  function add(parent, tag, text, cls) {
+    var e = document.createElement(tag);
+    if (text != null) e.textContent = text;
+    if (cls) e.className = cls;
+    parent.appendChild(e);
+    return e;
+  }
+  function txt(parent, s) { parent.appendChild(document.createTextNode(s)); }
+  function fmt(v) { return v < ZERO ? "−" + (-v).toString() : v.toString(); }
+
+  var state = { highFirst: false };
+
+  // The polynomial written out, in the order the list was typed.
+  function showPoly(node, typed, n) {
+    clear(node);
+    txt(node, "A(x) = ");
+    var any = false;
+    for (var i = 0; i < typed.length; i++) {
+      var a = typed[i];
+      var k = state.highFirst ? n - 1 - i : i;
+      if (a === ZERO) continue;
+      var neg = a < ZERO, abs = neg ? -a : a;
+      if (any) txt(node, neg ? " − " : " + "); else if (neg) txt(node, "−");
+      if (k === 0) txt(node, abs.toString());
+      else {
+        if (abs !== ONE) txt(node, abs.toString());
+        txt(node, "x");
+        if (k > 1) add(node, "sup", String(k));
+      }
+      any = true;
+    }
+    if (!any) txt(node, "0");
+  }
+
+  function fail(message) {
+    $("bad").textContent = message;
+    $("bad").hidden = false;
+    $("answer").textContent = "";
+    $("exact").hidden = true;
+    $("xnote").hidden = true;
+    clear($("poly")); clear($("values"));
+    $("allpanel").hidden = true;
+  }
+
+  function render() {
+    var parsed = parseList($("list").value);
+    if (parsed.bad != null) return fail("“" + parsed.bad + "” is not a whole number.");
+    if (parsed.list.length === 0) return fail("Type a list of whole numbers, with spaces between them.");
+    var typed = parsed.list, n = typed.length;
+    var coefs = state.highFirst ? typed.slice().reverse() : typed;
+
+    var m = null, modText = $("mod").value.trim();
+    if (modText !== "") {
+      m = parseInt1(modText);
+      if (m === null) return fail("The mod should be a whole number, or empty.");
+      if (m < BigInt(2)) return fail("The mod should be 2 or more.");
+    }
+    var x = parseInt1($("x").value);
+    if (x === null) return fail("Type a whole number for x.");
+
+    $("bad").hidden = true;
+    showPoly($("poly"), typed, n);
+    var res = evaluate(coefs, x, m);
+
+    // the answer
+    var ans = $("answer");
+    clear(ans);
+    txt(ans, "A(" + fmt(x) + ")" + (m ? " ≡ " : " = "));
+    add(ans, "span", fmt(res.value), "ans");
+    if (m) txt(ans, " (mod " + m.toString() + ")");
+
+    var exact = $("exact"), xnote = $("xnote");
+    exact.hidden = true; xnote.hidden = true;
+    if (m) {
+      var big = exactValue(coefs, x);
+      if (big.toString().length <= MAX_DIGITS) {
+        var q = (big - res.value) / m;
+        exact.textContent = "Without the mod, A(" + fmt(x) + ") = " + fmt(big) +
+          (big === res.value ? "." : " = " + fmt(q) + " × " + m.toString() + " + " + res.value.toString() + ".");
+        exact.hidden = false;
+      }
+      var xr = mod(x, m);
+      if (xr !== x) {
+        xnote.textContent = "x = " + fmt(x) + " is the same as " + xr.toString() + " mod " + m.toString() + ".";
+        xnote.hidden = false;
+      }
+    }
+
+    // the square of every number from 1 to m - 1, when there are few enough
+    var all = $("allpanel"), box = $("values");
+    clear(box);
+    if (m && m <= BigInt(MAX_ALL)) {
+      all.hidden = false;
+      $("alllbl").textContent = "The squares of 1 through " + (m - ONE).toString() + ", mod " + m.toString();
+      var now = mod(x, m), count = Number(m);
+      for (var v = 1; v < count; v++) {
+        var sq = (v * v) % count;
+        var b = add(box, "button");
+        b.type = "button";
+        if (BigInt(v) === now) b.classList.add("now");
+        b.setAttribute("data-x", String(v));
+        b.setAttribute("aria-label", v + " squared is " + sq);
+        var top = add(b, "span", String(v), "x");
+        add(top, "sup", "2");
+        add(b, "span", String(sq), "v");
+      }
+    } else {
+      all.hidden = true;
+    }
+  }
+
+  function setOrder(high) {
+    state.highFirst = high;
+    $("lowfirst").setAttribute("aria-pressed", String(!high));
+    $("highfirst").setAttribute("aria-pressed", String(high));
+    render();
+  }
+  function bump(d) {
+    var x = parseInt1($("x").value);
+    if (x === null) x = ZERO;
+    $("x").value = (x + BigInt(d)).toString();
+    render();
+  }
+
+  ["list", "mod", "x"].forEach(function (id) { $(id).addEventListener("input", render); });
+  $("lowfirst").addEventListener("click", function () { setOrder(false); });
+  $("highfirst").addEventListener("click", function () { setOrder(true); });
+  $("xdown").addEventListener("click", function () { bump(-1); });
+  $("xup").addEventListener("click", function () { bump(1); });
+  $("values").addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("button") : null;
+    if (!b) return;
+    $("x").value = b.getAttribute("data-x");
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
