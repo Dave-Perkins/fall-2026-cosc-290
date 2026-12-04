@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Standalone copy of demos/codelet_rank/index.html for GitHub Pages. Regenerate it when that file changes. -->
+<style>
+  :root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  body { margin: 0; }
+  img { max-width: 100%; }
+  [hidden] { display: none !important; }
+</style>
+<title>Codelet Ranking</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  /* Layout: the request across the top, then one vertical stack of tiles, one per codelet, with the
+     rank numbers fixed down the left side. Tiles are dragged (or nudged with the arrows) into order.
+     A submit button at the bottom sends the order to a Google Form.
+     Light only, on purpose: same look as the course demos. */
+  :root {
+    --bg: #f6f7f5;
+    --surface: #ffffff;
+    --fg: #1d2420;
+    --muted: #5d6963;
+    --line: #d6dcd8;
+    --node: #eef1ee;
+    --node-line: #8e9a93;
+    --blue: #1c5a9e;
+    --blue-tint: #dbe7f4;
+    --red-tint: #f3dcd9;
+    --red-ink: #8a2a23;
+    --green-tint: #dcebe2;
+    --green-ink: #1f5a40;
+    --question: #e6ebe7;
+    --question-line: #c5cec8;
+    --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+    --font-mono: "IBM Plex Mono", "SF Mono", Menlo, Consolas, monospace;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.4; }
+  .wrap { max-width: 720px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 16px 48px; display: grid; gap: 14px; }
+  p { margin: 0; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 10px; min-width: 0; }
+  .question { background: var(--question); border-color: var(--question-line); font-size: 1.2rem; text-wrap: pretty; }
+  .question b { font-weight: 600; }
+  .lbl { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+  .hint { color: var(--muted); font-size: 0.9rem; }
+  .ends { display: flex; justify-content: space-between; }
+
+  /* the stack: every slot is the same height, and tiles are placed by transform so they can slide */
+  .stack { position: relative; --h: 84px; --gap: 8px; }
+  .num { position: absolute; left: 0; width: 34px; height: var(--h); display: grid; place-items: center; font-family: var(--font-mono); font-weight: 600; font-size: 1.1rem; color: var(--muted); }
+  .tile { position: absolute; left: 40px; right: 0; top: 0; height: var(--h); display: grid; grid-template-columns: 40px minmax(0, 1fr) 44px; align-items: center; background: var(--surface); border: 1px solid var(--node-line); border-radius: 8px; transition: transform 0.18s ease, box-shadow 0.18s ease; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: grab; }
+  .tile.drag { transition: box-shadow 0.18s ease; z-index: 5; border-color: var(--blue); background: var(--blue-tint); box-shadow: 0 8px 22px rgba(29, 36, 32, 0.22); cursor: grabbing; }
+  .grip { align-self: stretch; display: grid; place-items: center; touch-action: none; color: var(--node-line); }
+  .grip svg { width: 16px; height: 26px; display: block; }
+  @media (min-width: 700px) { .tile { touch-action: none; } }
+  .text { min-width: 0; padding: 4px 6px 4px 0; display: grid; gap: 1px; }
+  .cat { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--blue); font-weight: 600; }
+  .name { font-weight: 500; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .arrows { display: grid; gap: 4px; padding-right: 6px; }
+  .arrows button { width: 38px; height: 34px; min-height: 0; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--node); display: grid; place-items: center; cursor: pointer; color: var(--fg); }
+  .arrows button:disabled { opacity: 0.3; cursor: default; }
+  .arrows svg { width: 14px; height: 14px; display: block; }
+
+  button, input { font: inherit; color: inherit; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  input { background: var(--surface); border: 1px solid var(--node-line); border-radius: 6px; padding: 0 12px; min-height: 48px; width: 100%; }
+  .send { background: var(--fg); border: 1px solid var(--fg); color: var(--bg); font-weight: 600; border-radius: 6px; min-height: 52px; font-size: 1.05rem; cursor: pointer; }
+  .send:disabled { opacity: 0.45; cursor: default; }
+  .ok { background: var(--green-tint); color: var(--green-ink); border-radius: 6px; padding: 10px 12px; }
+  .bad { background: var(--red-tint); color: var(--red-ink); border-radius: 6px; padding: 10px 12px; }
+  .preview { font-family: var(--font-mono); font-size: 0.85rem; overflow-wrap: anywhere; background: var(--node); border-radius: 6px; padding: 10px 12px; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="panel question">
+    <p>Rank the codelets from this course. Drag the tiles so that the codelet you appreciated <b>most</b> is at the top and the one you appreciated <b>least</b> is at the bottom.</p>
+  </div>
+
+  <div>
+    <div class="ends lbl" style="padding: 0 2px 6px 40px;"><span>Appreciated most</span></div>
+    <div class="stack" id="stack" role="list" aria-label="Codelets, in your order"></div>
+    <div class="ends lbl" style="padding: 6px 2px 0 40px;"><span>Appreciated least</span></div>
+  </div>
+  <p class="hint">Drag a tile by its dots, or tap the arrows to move it one place.</p>
+
+  <div class="panel">
+    <div id="namebox" hidden>
+      <label class="lbl" for="name">Your name</label>
+      <input id="name" type="text" autocomplete="name">
+    </div>
+    <button type="button" class="send" id="send">Submit my ranking</button>
+    <p id="status" hidden></p>
+    <p class="preview" id="preview" hidden></p>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---- settings -----------------------------------------------------------
+  // The Google Form that receives the answers. While "action" is empty, the Submit button only
+  // shows what would be sent. Fill these in from the form's pre-filled link:
+  //   action:  "https://docs.google.com/forms/d/e/<form id>/formResponse"
+  //   ranking: "entry.123456789"   the short-answer question that holds the ranking
+  //   name:    "entry.987654321"   optional: a question for the student's name ("" for none)
+  var FORM = {
+    action: "https://docs.google.com/forms/d/e/1FAIpQLScHVrKIRLD5I70osCFDHNUBIU011yDY9kkEFTKq5e9A5FP7YQ/formResponse",
+    ranking: "entry.1269729751",
+    name: ""
+  };
+
+  // each entry is [small label above the name, name]; only the name is sent to the form
+  var TOPICS = [
+    ["Codelet 1", "Fast modular exponentiation"],
+    ["Codelet 2", "Diffie-Hellman secret key exchange"],
+    ["Codelet 3", "Turing machine simulator"],
+    ["Codelet 4", "Hamming error correction"],
+    ["Codelet 5", "Reed-Solomon error correction"],
+    ["Codelet 6", "Convolutions"],
+    ["Codelet 7", "Number Theoretic Transform (NTT)"]
+  ];
+  // -------------------------------------------------------------------------
+
+  function $(id) { return document.getElementById(id); }
+  var NS = "http://www.w3.org/2000/svg";
+  function icon(d, w, h) {
+    var s = document.createElementNS(NS, "svg");
+    s.setAttribute("viewBox", "0 0 " + w + " " + h);
+    s.setAttribute("aria-hidden", "true");
+    var p = document.createElementNS(NS, "path");
+    p.setAttribute("d", d);
+    s.appendChild(p);
+    return s;
+  }
+  function make(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  var stack = $("stack");
+  var n = TOPICS.length;
+  var order = [];          // order[position] = topic index
+  var tiles = [];          // tiles[topic index] = { el, up, down }
+  var drag = null;         // { topic, grab, y, clientY, frame }
+  var sent = false;
+
+  // a different starting order for each student, so the list itself does not suggest a ranking
+  for (var i = 0; i < n; i++) order.push(i);
+  for (var j = n - 1; j > 0; j--) {
+    var r = Math.floor(Math.random() * (j + 1));
+    var t = order[j]; order[j] = order[r]; order[r] = t;
+  }
+
+  function stride() {
+    var cs = getComputedStyle(stack);
+    return parseFloat(cs.getPropertyValue("--h")) + parseFloat(cs.getPropertyValue("--gap"));
+  }
+
+  function place() {
+    var s = stride();
+    for (var pos = 0; pos < n; pos++) {
+      var tile = tiles[order[pos]];
+      if (!drag || drag.topic !== order[pos]) tile.el.style.transform = "translateY(" + (pos * s) + "px)";
+      tile.up.disabled = sent || pos === 0;
+      tile.down.disabled = sent || pos === n - 1;
+      tile.el.setAttribute("aria-label", "Rank " + (pos + 1) + ": " + TOPICS[order[pos]][1]);
+    }
+  }
+
+  function move(topic, to) {
+    var from = order.indexOf(topic);
+    if (to < 0 || to >= n || to === from) return;
+    order.splice(from, 1);
+    order.splice(to, 0, topic);
+    place();
+  }
+
+  // ---- build --------------------------------------------------------------
+  (function build() {
+    var s = stride();
+    stack.style.height = (n * s - parseFloat(getComputedStyle(stack).getPropertyValue("--gap"))) + "px";
+    for (var k = 0; k < n; k++) {
+      var num = make("div", "num", String(k + 1));
+      num.style.top = (k * s) + "px";
+      num.setAttribute("aria-hidden", "true");
+      stack.appendChild(num);
+    }
+    TOPICS.forEach(function (topic, idx) {
+      var el = make("div", "tile");
+      el.setAttribute("role", "listitem");
+      var grip = make("div", "grip");
+      grip.appendChild(icon("M3 3a2 2 0 1 0 0.01 0ZM11 3a2 2 0 1 0 0.01 0ZM3 11a2 2 0 1 0 0.01 0ZM11 11a2 2 0 1 0 0.01 0ZM3 19a2 2 0 1 0 0.01 0ZM11 19a2 2 0 1 0 0.01 0Z", 16, 26));
+      grip.firstChild.setAttribute("fill", "currentColor");
+      var text = make("div", "text");
+      if (topic[0]) text.appendChild(make("span", "cat", topic[0]));
+      text.appendChild(make("span", "name", topic[1]));
+      var arrows = make("div", "arrows");
+      var up = make("button"), down = make("button");
+      up.type = "button"; down.type = "button";
+      up.setAttribute("aria-label", "Move " + topic[1] + " up");
+      down.setAttribute("aria-label", "Move " + topic[1] + " down");
+      up.appendChild(icon("M2 10 7 4l5 6", 14, 14));
+      down.appendChild(icon("M2 4l5 6 5-6", 14, 14));
+      [up, down].forEach(function (b) {
+        var p = b.firstChild.firstChild;
+        p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor");
+        p.setAttribute("stroke-width", "2"); p.setAttribute("stroke-linecap", "round"); p.setAttribute("stroke-linejoin", "round");
+      });
+      up.addEventListener("click", function () { move(idx, order.indexOf(idx) - 1); });
+      down.addEventListener("click", function () { move(idx, order.indexOf(idx) + 1); });
+      arrows.appendChild(up); arrows.appendChild(down);
+      el.appendChild(grip); el.appendChild(text); el.appendChild(arrows);
+      stack.appendChild(el);
+      tiles.push({ el: el, up: up, down: down });
+
+      el.addEventListener("pointerdown", function (e) { startDrag(e, idx, el); });
+      el.addEventListener("pointermove", function (e) { if (drag && drag.topic === idx) { drag.clientY = e.clientY; e.preventDefault(); } });
+      el.addEventListener("pointerup", function () { endDrag(idx); });
+      el.addEventListener("pointercancel", function () { endDrag(idx); });
+    });
+    place();
+  })();
+
+  // ---- dragging -----------------------------------------------------------
+  // With a mouse, or on a wide screen, the whole tile drags. On a narrow touch screen only the
+  // dots do, so that a finger on the rest of the tile still scrolls the page.
+  function startDrag(e, topic, el) {
+    if (sent || drag) return;
+    if (e.target.closest && e.target.closest("button")) return;
+    if (e.button != null && e.button > 0) return;
+    var anywhere = e.pointerType === "mouse" || window.matchMedia("(min-width: 700px)").matches;
+    if (!anywhere && !(e.target.closest && e.target.closest(".grip"))) return;
+    e.preventDefault();
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+    var top = stack.getBoundingClientRect().top;
+    var pos = order.indexOf(topic);
+    drag = { topic: topic, grab: e.clientY - top - pos * stride(), clientY: e.clientY, frame: 0 };
+    el.classList.add("drag");
+    drag.frame = requestAnimationFrame(tick);
+  }
+
+  function tick() {
+    if (!drag) return;
+    var s = stride();
+    // scroll the page when the finger is near the top or bottom edge of the screen
+    var edge = 70, vh = window.innerHeight;
+    if (drag.clientY < edge) window.scrollBy(0, -Math.ceil((edge - drag.clientY) / 5));
+    else if (drag.clientY > vh - edge) window.scrollBy(0, Math.ceil((drag.clientY - (vh - edge)) / 5));
+
+    var top = stack.getBoundingClientRect().top;
+    var y = drag.clientY - top - drag.grab;
+    y = Math.max(0, Math.min((n - 1) * s, y));
+    tiles[drag.topic].el.style.transform = "translateY(" + y + "px)";
+    var target = Math.round(y / s);
+    if (target !== order.indexOf(drag.topic)) move(drag.topic, target);
+    drag.frame = requestAnimationFrame(tick);
+  }
+
+  function endDrag(topic) {
+    if (!drag || drag.topic !== topic) return;
+    cancelAnimationFrame(drag.frame);
+    tiles[topic].el.classList.remove("drag");
+    drag = null;
+    place();
+  }
+
+  // ---- submitting ---------------------------------------------------------
+  function rankingText() {
+    return order.map(function (idx) { return TOPICS[idx][1]; }).join(" > ");
+  }
+  function say(cls, message) {
+    var s = $("status");
+    s.className = cls; s.textContent = message; s.hidden = false;
+  }
+
+  if (FORM.name) $("namebox").hidden = false;
+
+  $("send").addEventListener("click", function () {
+    var text = rankingText();
+    var name = $("name").value.trim();
+    if (FORM.name && name === "") { say("bad", "Please type your name first."); $("name").focus(); return; }
+
+    if (!FORM.action || !FORM.ranking) {
+      say("bad", "No form is connected yet, so nothing was sent. This is what would be sent:");
+      $("preview").textContent = text;
+      $("preview").hidden = false;
+      return;
+    }
+
+    var body = new URLSearchParams();
+    body.append(FORM.ranking, text);
+    if (FORM.name) body.append(FORM.name, name);
+    var button = $("send");
+    button.disabled = true;
+    button.textContent = "Sending…";
+    // The form is on another site, so the browser will not show us its reply. A request that
+    // leaves without a network error is the most that can be confirmed from here.
+    fetch(FORM.action, { method: "POST", mode: "no-cors", body: body }).then(function () {
+      sent = true;
+      place();
+      button.textContent = "Submitted";
+      say("ok", "Thank you! Your ranking was sent.");
+    }).catch(function () {
+      button.disabled = false;
+      button.textContent = "Submit my ranking";
+      say("bad", "That did not go through. Check your connection and try again.");
+    });
+  });
+
+  window.addEventListener("resize", function () {
+    var s = stride();
+    var nums = stack.querySelectorAll(".num");
+    for (var k = 0; k < nums.length; k++) nums[k].style.top = (k * s) + "px";
+    place();
+  });
+})();
+</script>
+</body>
+</html>
