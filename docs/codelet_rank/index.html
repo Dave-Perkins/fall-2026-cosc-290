@@ -65,9 +65,10 @@
   .arrows button:disabled { opacity: 0.3; cursor: default; }
   .arrows svg { width: 14px; height: 14px; display: block; }
 
-  button, input { font: inherit; color: inherit; }
-  button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  button, input, textarea { font: inherit; color: inherit; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
   input { background: var(--surface); border: 1px solid var(--node-line); border-radius: 6px; padding: 0 12px; min-height: 48px; width: 100%; }
+  textarea { display: block; background: var(--surface); border: 1px solid var(--node-line); border-radius: 6px; padding: 10px 12px; width: 100%; resize: vertical; line-height: 1.4; margin-top: 6px; }
   .send { background: var(--fg); border: 1px solid var(--fg); color: var(--bg); font-weight: 600; border-radius: 6px; min-height: 52px; font-size: 1.05rem; cursor: pointer; }
   .send:disabled { opacity: 0.45; cursor: default; }
   .ok { background: var(--green-tint); color: var(--green-ink); border-radius: 6px; padding: 10px 12px; }
@@ -94,6 +95,10 @@
       <label class="lbl" for="name">Your name</label>
       <input id="name" type="text" autocomplete="name">
     </div>
+    <div id="commentbox" hidden>
+      <label class="lbl" for="comments">Comments (optional)</label>
+      <textarea id="comments" rows="4"></textarea>
+    </div>
     <button type="button" class="send" id="send">Submit my ranking</button>
     <p id="status" hidden></p>
     <p class="preview" id="preview" hidden></p>
@@ -110,10 +115,12 @@
   //   action:  "https://docs.google.com/forms/d/e/<form id>/formResponse"
   //   ranking: "entry.123456789"   the short-answer question that holds the ranking
   //   name:    "entry.987654321"   optional: a question for the student's name ("" for none)
+  //   comments: "entry.555555555"  optional: a paragraph question for comments ("" for none)
   var FORM = {
     action: "https://docs.google.com/forms/d/e/1FAIpQLScHVrKIRLD5I70osCFDHNUBIU011yDY9kkEFTKq5e9A5FP7YQ/formResponse",
     ranking: "entry.1269729751",
-    name: ""
+    name: "",
+    comments: "entry.725956235"   // a paragraph question; "(none)" is sent when the box is left empty
   };
 
   // each entry is [small label above the name, name]; only the name is sent to the form
@@ -283,15 +290,17 @@
   }
 
   if (FORM.name) $("namebox").hidden = false;
+  if (FORM.comments) $("commentbox").hidden = false;
 
   $("send").addEventListener("click", function () {
     var text = rankingText();
     var name = $("name").value.trim();
+    var comments = $("comments").value.trim();
     if (FORM.name && name === "") { say("bad", "Please type your name first."); $("name").focus(); return; }
 
     if (!FORM.action || !FORM.ranking) {
       say("bad", "No form is connected yet, so nothing was sent. This is what would be sent:");
-      $("preview").textContent = text;
+      $("preview").textContent = text + (FORM.comments ? "  |  Comments: " + (comments || "(none)") : "");
       $("preview").hidden = false;
       return;
     }
@@ -299,6 +308,7 @@
     var body = new URLSearchParams();
     body.append(FORM.ranking, text);
     if (FORM.name) body.append(FORM.name, name);
+    if (FORM.comments) body.append(FORM.comments, comments || "(none)");
     var button = $("send");
     button.disabled = true;
     button.textContent = "Sending…";
@@ -306,6 +316,7 @@
     // leaves without a network error is the most that can be confirmed from here.
     fetch(FORM.action, { method: "POST", mode: "no-cors", body: body }).then(function () {
       sent = true;
+      $("comments").disabled = true;
       place();
       button.textContent = "Submitted";
       say("ok", "Thank you! Your ranking was sent.");
