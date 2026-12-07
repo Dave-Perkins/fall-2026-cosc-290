@@ -15,7 +15,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
   /* Layout: the idea across the top. Left, the three things you type (list, mod, x) and the answer.
-     Right, the square of every number from 1 to mod - 1.
+     Right, the values of the polynomial at every power of x (x^0, x^1, ... until the powers return
+     to 1), and under that the square of every number from 1 to mod - 1.
      Light only, on purpose: it is projected in a classroom. Same type as the other demos. */
   :root {
     --bg: #f6f7f5;
@@ -80,6 +81,9 @@
 
   .values { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
   .values button { padding: 4px 2px; min-height: 52px; display: grid; gap: 0; justify-items: center; align-content: center; background: var(--node); border-color: transparent; font-family: var(--font-mono); line-height: 1.25; }
+  .values.wide { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+  .values .t { padding: 4px 2px; min-height: 52px; display: grid; justify-items: center; align-content: center; background: var(--node); border-radius: 6px; font-family: var(--font-mono); line-height: 1.25; }
+  .values .t.now { background: var(--blue-tint); box-shadow: inset 0 0 0 2px var(--blue); }
   .values .x { font-size: 0.85rem; color: var(--muted); }
   .values .v { font-weight: 600; }
   .values button.zero { background: var(--green-tint); color: var(--green-ink); }
@@ -133,10 +137,19 @@
       </div>
     </div>
 
-    <div class="panel" id="allpanel">
-      <span class="lbl" id="alllbl">Squares</span>
-      <div class="values" id="values"></div>
-      <p class="hint" id="sqhint">Tap one to use that x.</p>
+    <div class="side">
+      <div class="panel" id="powpanel">
+        <span class="lbl">The values at the powers of x</span>
+        <p id="pownote"></p>
+        <div class="values wide" id="powvalues"></div>
+        <p class="note" id="powlist" hidden></p>
+      </div>
+
+      <div class="panel" id="allpanel">
+        <span class="lbl" id="alllbl">Squares</span>
+        <div class="values" id="values"></div>
+        <p class="hint" id="sqhint">Tap one to use that x.</p>
+      </div>
     </div>
   </div>
 </div>
@@ -145,6 +158,7 @@
 (function () {
   "use strict";
   var ZERO = BigInt(0), ONE = BigInt(1);
+  var MAX_POW = 64;        // list the values at the powers of x only when x returns to 1 this soon
   var MAX_ALL = 200;       // list the squares only when the mod is this small
   var MAX_DIGITS = 40;     // show the value without the mod only when it is this short
 
@@ -234,6 +248,7 @@
     $("xnote").hidden = true;
     clear($("poly")); clear($("values"));
     $("allpanel").hidden = true;
+    $("powpanel").hidden = true;
   }
 
   function render() {
@@ -277,6 +292,40 @@
       if (xr !== x) {
         xnote.textContent = "x = " + fmt(x) + " is the same as " + xr.toString() + " mod " + m.toString() + ".";
         xnote.hidden = false;
+      }
+    }
+
+    // the values at x^0, x^1, x^2, ... until the powers of x return to 1
+    var pp = $("powpanel"), pbox = $("powvalues"), pnote = $("pownote"), plist = $("powlist");
+    clear(pbox);
+    plist.hidden = true;
+    pp.hidden = !m;
+    if (m) {
+      var base = mod(x, m), pw = base, steps = 1;
+      while (pw !== ONE && steps <= MAX_POW) { pw = mod(pw * base, m); steps += 1; }
+      if (m === BigInt(1) || pw !== ONE) {
+        var g = base, h = m, tmp;
+        while (h !== ZERO) { tmp = g % h; g = h; h = tmp; }
+        pnote.textContent = g !== ONE
+          ? "The powers of " + base.toString() + " never return to 1 mod " + m.toString() + ", so it is not a root of unity."
+          : "The powers of " + base.toString() + " take more than " + MAX_POW + " steps to return to 1 mod " + m.toString() + ": too many to list here.";
+      } else {
+        pnote.textContent = "The powers of " + base.toString() + " first return to 1 at step " + steps + ", so " + base.toString() +
+          " is an n-th root of unity for n = " + steps + ". Here is A at each of those " + steps + " powers.";
+        var seq = [], cur = ONE;
+        for (var k = 0; k < steps; k++) {
+          var val = evaluate(coefs, cur, m).value;
+          seq.push(val.toString());
+          var tile = add(pbox, "div", null, "t" + (k === 1 || (steps === 1 && k === 0) ? " now" : ""));
+          var top = add(tile, "span", null, "x");
+          txt(top, base.toString());
+          add(top, "sup", String(k));
+          txt(top, " = " + cur.toString());
+          add(tile, "span", val.toString(), "v");
+          cur = mod(cur * base, m);
+        }
+        plist.textContent = "As a list: " + seq.join(" ");
+        plist.hidden = false;
       }
     }
 
