@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Standalone copy of demos/cyclic_convolution/index.html for GitHub Pages. Regenerate it when that file changes. -->
+<style>
+  :root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  body { margin: 0; }
+  img { max-width: 100%; }
+  [hidden] { display: none !important; }
+</style>
+<title>Cyclic Convolution</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  /* Layout: the idea across the top, then three panels in one column.
+     1. The two lists and the length n.
+     2. Straight from the definition: the grid of all products, each wrapped diagonal in its own
+        color, and under it the answer c with one matching chip per entry.
+     3. The fast way: a prime p and a root of unity w (chosen by the page or typed in), then a table
+        of the values of A and B at the powers of w, their products, and the recovery of c.
+     Light only, on purpose: it is projected in a classroom. Same type as the other demos. */
+  :root {
+    --bg: #f6f7f5;
+    --surface: #ffffff;
+    --fg: #1d2420;
+    --muted: #5d6963;
+    --line: #d6dcd8;
+    --node: #eef1ee;
+    --node-line: #8e9a93;
+    --blue: #1c5a9e;
+    --blue-tint: #dbe7f4;
+    --red-tint: #f3dcd9;
+    --red-ink: #8a2a23;
+    --green-tint: #dcebe2;
+    --green-ink: #1f5a40;
+    --question: #e6ebe7;
+    --question-line: #c5cec8;
+    --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+    --font-mono: "IBM Plex Mono", "SF Mono", Menlo, Consolas, monospace;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.45; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 16px 40px; display: grid; gap: 14px; }
+  p { margin: 0; }
+  sup, sub { font-size: 0.72em; line-height: 0; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 12px; min-width: 0; align-content: start; }
+  .question { background: var(--question); border-color: var(--question-line); font-size: 1.2rem; line-height: 1.4; text-wrap: pretty; }
+  .question b { font-weight: 600; }
+  h2 { margin: 0; font-size: 1.05rem; font-weight: 600; }
+  .lbl { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+  .hint { color: var(--muted); font-size: 0.9rem; }
+  .mono { font-family: var(--font-mono); }
+
+  button, input { font: inherit; color: inherit; }
+  button { background: var(--surface); border: 1px solid var(--node-line); border-radius: 6px; padding: 0 14px; min-height: 44px; cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: var(--bg); font-weight: 600; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  input { background: var(--surface); border: 1px solid var(--node-line); border-radius: 6px; padding: 0 12px; min-height: 48px; font-family: var(--font-mono); font-size: 1.15rem; font-weight: 500; width: 100%; min-width: 0; }
+  .fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  @media (max-width: 620px) { .fields { grid-template-columns: minmax(0, 1fr); } }
+  .fieldcol { display: grid; gap: 6px; min-width: 0; }
+  .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+  .seg button { flex: 0 1 84px; font-family: var(--font-mono); font-weight: 600; padding: 0 8px; }
+
+  .scroll { overflow-x: auto; }
+  table { border-collapse: separate; border-spacing: 3px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .grid td, .grid th { min-width: 46px; height: 40px; text-align: center; padding: 2px 6px; border-radius: 5px; white-space: nowrap; transition: opacity 0.15s; }
+  .grid th { font-weight: 600; color: var(--muted); background: var(--node); }
+  .grid th small { display: block; font-weight: 400; font-size: 0.7rem; line-height: 1; }
+  .grid .corner { background: transparent; font-family: var(--font-body); font-size: 0.72rem; font-weight: 600; line-height: 1.15; }
+  .grid td.zero { color: var(--muted); }
+  .grid.pick td:not(.on) { opacity: 0.22; }
+  .grid td.on { box-shadow: inset 0 0 0 2px var(--fg); font-weight: 600; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { border-color: transparent; min-height: 48px; padding: 2px 10px; display: grid; justify-items: center; align-content: center; font-family: var(--font-mono); line-height: 1.2; min-width: 58px; }
+  .chips button .k { font-size: 0.75rem; }
+  .chips button .v { font-weight: 600; font-size: 1.05rem; }
+  .chips button[aria-pressed="true"] { color: var(--fg); box-shadow: inset 0 0 0 2px var(--fg); }
+  .sum { font-family: var(--font-mono); overflow-wrap: anywhere; min-height: 1.5em; }
+  .answer { font-family: var(--font-mono); font-size: 1.25rem; font-weight: 600; overflow-wrap: anywhere; }
+  .answer .c { color: var(--blue); }
+
+  .steps th, .steps td { text-align: right; padding: 6px 9px; border-radius: 5px; white-space: nowrap; }
+  .steps th { text-align: left; font-family: var(--font-body); font-weight: 500; color: var(--muted); background: transparent; }
+  .steps td { background: var(--node); min-width: 44px; }
+  .steps tr.key td { background: var(--blue-tint); font-weight: 600; }
+  .steps tr.out td { background: var(--green-tint); color: var(--green-ink); font-weight: 600; }
+  .steps tr.gap td, .steps tr.gap th { background: transparent; height: 10px; padding: 0; }
+  .ok { background: var(--green-tint); color: var(--green-ink); border-radius: 6px; padding: 8px 10px; }
+  .bad { background: var(--red-tint); color: var(--red-ink); border-radius: 6px; padding: 8px 10px; }
+  .facts { font-family: var(--font-mono); overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="panel question">
+    <p>To convolve two lists, multiply every entry of <b>a</b> by every entry of <b>b</b>. The product a<sub>j</sub>·b<sub>i</sub> goes to position <b>i + j</b>, and positions past the end <b>wrap around</b> to the start. Add up what lands in each position.</p>
+  </div>
+
+  <div class="panel">
+    <div class="fields">
+      <div class="fieldcol">
+        <label class="lbl" for="a">List a</label>
+        <input id="a" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" value="3 9 4">
+      </div>
+      <div class="fieldcol">
+        <label class="lbl" for="b">List b</label>
+        <input id="b" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" value="7 1 2 5">
+      </div>
+    </div>
+    <span class="lbl" id="nlbl">Length n</span>
+    <div class="seg" id="nseg" role="group" aria-labelledby="nlbl"></div>
+    <p class="hint" id="nhint"></p>
+    <p class="bad" id="bad" hidden></p>
+  </div>
+
+  <div class="panel" id="defpanel">
+    <h2>Straight from the definition</h2>
+    <p class="answer" id="answer"></p>
+    <div class="scroll" id="gridbox"><table class="grid" id="grid"></table></div>
+    <p class="hint" id="gridhint">Each color is one position of the answer. Tap an entry of c to see the products that add up to it.</p>
+    <div class="chips" id="chips"></div>
+    <p class="sum" id="sum"></p>
+  </div>
+
+  <div class="panel" id="fastpanel">
+    <h2>The fast way: evaluate, multiply, recover</h2>
+    <div class="fields">
+      <div class="fieldcol">
+        <label class="lbl" for="p">Prime p</label>
+        <input id="p" type="text" inputmode="numeric" autocomplete="off">
+      </div>
+      <div class="fieldcol">
+        <label class="lbl" for="w">Root of unity w</label>
+        <input id="w" type="text" inputmode="numeric" autocomplete="off">
+      </div>
+    </div>
+    <p class="hint">Leave either one empty and the page chooses it the way Codelet 07 does: the smallest prime k·n + 1 above n · max(a) · max(b), and w from the first x that is not a square.</p>
+    <p class="bad" id="fastbad" hidden></p>
+    <p class="facts" id="facts"></p>
+    <div class="scroll" id="stepsbox"><table class="steps" id="steps"></table></div>
+    <p id="verdict"></p>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var ZERO = BigInt(0), ONE = BigInt(1), TWO = BigInt(2);
+  var MAX_N = 256;         // longest convolution this page will compute
+  var MAX_GRID = 16;       // draw the grid of products only up to this n
+  var MAX_STEPS = 32;      // show the table of values only up to this n
+  var MAX_PRIME = 1e12;    // primes above this are too slow to test here
+
+  // ---- arithmetic ---------------------------------------------------------
+  function mod(a, m) { var r = a % m; return r < ZERO ? r + m : r; }
+  function power(b, e, m) {
+    var r = ONE; b = mod(b, m);
+    while (e > ZERO) { if (e & ONE) r = r * b % m; b = b * b % m; e >>= ONE; }
+    return r;
+  }
+  function isPrime(p) {            // p is a BigInt no larger than MAX_PRIME
+    var m = Number(p);
+    if (m < 2) return false;
+    if (m % 2 === 0) return m === 2;
+    for (var d = 3; d * d <= m; d += 2) if (m % d === 0) return false;
+    return true;
+  }
+  function parseList(text) {
+    var pieces = text.split(/[\s,;]+/).filter(function (s) { return s !== ""; }), list = [];
+    for (var i = 0; i < pieces.length; i++) {
+      if (!/^\d+$/.test(pieces[i])) return { bad: pieces[i] };
+      list.push(BigInt(pieces[i]));
+    }
+    return { list: list };
+  }
+  function pad(xs, n) { xs = xs.slice(); while (xs.length < n) xs.push(ZERO); return xs; }
+  function pow2AtLeast(k) { var n = 1; while (n < k) n *= 2; return n; }
+  function largest(xs) { return xs.reduce(function (m, x) { return x > m ? x : m; }, ZERO); }
+
+  // c[m] = sum over j of a[j] * b[(m - j) mod n]
+  function convolve(a, b, n) {
+    var c = [];
+    for (var m = 0; m < n; m++) {
+      var s = ZERO;
+      for (var j = 0; j < n; j++) s += a[j] * b[((m - j) % n + n) % n];
+      c.push(s);
+    }
+    return c;
+  }
+  // the values of the polynomial with coefficients xs at w^0, w^1, ..., w^(n-1), mod p
+  function evaluateAll(xs, w, p) {
+    var n = xs.length, out = [], x = ONE;
+    for (var k = 0; k < n; k++) {
+      var v = ZERO;
+      for (var i = n - 1; i >= 0; i--) v = (v * x + xs[i]) % p;
+      out.push(v);
+      x = x * w % p;
+    }
+    return out;
+  }
+  // the smallest prime k*n + 1 above the limit, or null if it would be too large to test
+  function choosePrime(n, limit) {
+    var step = BigInt(n), p = step + ONE;
+    if (limit >= p) p += ((limit - p) / step + ONE) * step;
+    for (var tries = 0; tries < 5000; tries++, p += step) {
+      if (Number(p) > MAX_PRIME) return null;
+      if (isPrime(p)) return p;
+    }
+    return null;
+  }
+  // x^((p-1)/n) for the first x that is not a square mod p; p must be prime
+  function chooseRoot(n, p) {
+    var half = (p - ONE) / TWO;
+    for (var x = TWO; x < p && x < BigInt(100000); x += ONE) {
+      if (power(x, half, p) === p - ONE) return { w: power(x, (p - ONE) / BigInt(n), p), x: x };
+    }
+    return null;
+  }
+  // -------------------------------------------------------------------------
+
+  function $(id) { return document.getElementById(id); }
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+  function add(parent, tag, text, cls) {
+    var e = document.createElement(tag);
+    if (text != null) e.textContent = text;
+    if (cls) e.className = cls;
+    parent.appendChild(e);
+    return e;
+  }
+  function txt(parent, s) { parent.appendChild(document.createTextNode(s)); }
+  function show(xs) { return xs.map(function (x) { return x.toString(); }).join(" "); }
+  function tint(m, n) { return "hsl(" + Math.round(m * 360 / n) + ", 72%, 87%)"; }
+
+  var state = { n: null, pick: null };       // n: null means "the usual choice"
+
+  function fail(message) {
+    $("bad").textContent = message;
+    $("bad").hidden = false;
+    $("defpanel").hidden = true;
+    $("fastpanel").hidden = true;
+    clear($("nseg"));
+    $("nhint").textContent = "";
+  }
+
+  function render() {
+    var pa = parseList($("a").value), pb = parseList($("b").value);
+    if (pa.bad != null || pb.bad != null) return fail("“" + (pa.bad != null ? pa.bad : pb.bad) + "” is not a whole number that is 0 or more.");
+    if (!pa.list.length || !pb.list.length) return fail("Type some whole numbers in each list, with spaces between them.");
+    var a0 = pa.list, b0 = pb.list;
+    var least = Math.max(2, pow2AtLeast(Math.max(a0.length, b0.length)));
+    var usual = pow2AtLeast(a0.length + b0.length);
+    if (usual > MAX_N) return fail("These lists are too long for this page: n would be " + usual + ".");
+    $("bad").hidden = true;
+    $("defpanel").hidden = false;
+    $("fastpanel").hidden = false;
+
+    // the choices of n: powers of two, starting at the first that holds both lists
+    var choices = [], c2 = least;
+    while (choices.length < 4 && c2 <= MAX_N) { choices.push(c2); c2 *= 2; }
+    if (choices.indexOf(usual) < 0) choices.push(usual);
+    if (state.n !== null && choices.indexOf(state.n) < 0) state.n = null;
+    var n = state.n === null ? usual : state.n;
+    var seg = $("nseg");
+    clear(seg);
+    choices.forEach(function (v) {
+      var bt = add(seg, "button", String(v));
+      bt.type = "button";
+      bt.setAttribute("aria-pressed", String(v === n));
+      bt.addEventListener("click", function () { state.n = v; state.pick = null; render(); });
+    });
+    $("nhint").textContent = n >= a0.length + b0.length
+      ? "n = " + n + " is at least " + a0.length + " + " + b0.length + ", so nothing wraps around: the answer is the ordinary convolution followed by zeros."
+      : "n = " + n + " is less than " + a0.length + " + " + b0.length + ", so the last products wrap around to the start.";
+
+    var a = pad(a0, n), b = pad(b0, n), c = convolve(a, b, n);
+    if (state.pick !== null && state.pick >= n) state.pick = null;
+
+    // ---- the definition ---------------------------------------------------
+    var ans = $("answer");
+    clear(ans);
+    txt(ans, "c = ");
+    add(ans, "span", show(c), "c");
+
+    var grid = $("grid");
+    clear(grid);
+    $("gridbox").hidden = n > MAX_GRID;
+    $("gridhint").textContent = n > MAX_GRID
+      ? "The grid of products is drawn only for n up to " + MAX_GRID + ". Tap an entry of c to see the products that add up to it."
+      : "Each color is one position of the answer. Tap an entry of c to see the products that add up to it.";
+    if (n <= MAX_GRID) {
+      grid.className = "grid" + (state.pick !== null ? " pick" : "");
+      var head = add(grid, "tr");
+      var corner = add(head, "th", null, "corner");
+      txt(corner, "b →"); add(corner, "br"); txt(corner, "a ↓");
+      for (var i = 0; i < n; i++) { var th = add(head, "th", b[i].toString()); add(th, "small", "b" + i); }
+      for (var j = 0; j < n; j++) {
+        var tr = add(grid, "tr");
+        var rh = add(tr, "th", a[j].toString()); add(rh, "small", "a" + j);
+        for (var i2 = 0; i2 < n; i2++) {
+          var prod = a[j] * b[i2], m = (i2 + j) % n;
+          var td = add(tr, "td", prod.toString(), (prod === ZERO ? "zero" : "") + (m === state.pick ? " on" : ""));
+          td.style.background = tint(m, n);
+        }
+      }
+    }
+
+    var chips = $("chips");
+    clear(chips);
+    c.forEach(function (v, m) {
+      var bt = add(chips, "button");
+      bt.type = "button";
+      bt.style.background = tint(m, n);
+      bt.setAttribute("aria-pressed", String(m === state.pick));
+      bt.setAttribute("aria-label", "c " + m + " is " + v.toString());
+      var k = add(bt, "span", null, "k"); txt(k, "c"); add(k, "sub", String(m));
+      add(bt, "span", v.toString(), "v");
+      bt.addEventListener("click", function () { state.pick = state.pick === m ? null : m; render(); });
+    });
+
+    var sum = $("sum");
+    clear(sum);
+    if (state.pick !== null) {
+      var pm = state.pick, terms = [];
+      for (var jj = 0; jj < n; jj++) {
+        var ii = ((pm - jj) % n + n) % n;
+        if (a[jj] !== ZERO && b[ii] !== ZERO) terms.push(a[jj].toString() + "·" + b[ii].toString());
+      }
+      txt(sum, "c"); add(sum, "sub", String(pm));
+      txt(sum, " = " + (terms.length ? terms.join(" + ") + " = " : "") + c[pm].toString());
+    }
+
+    // ---- the fast way -------------------------------------------------------
+    var fastbad = $("fastbad"), facts = $("facts"), steps = $("steps"), verdict = $("verdict");
+    fastbad.hidden = true;
+    clear(facts); clear(steps); clear(verdict);
+    verdict.className = "";
+    $("stepsbox").hidden = true;
+    function stop(message) { fastbad.textContent = message; fastbad.hidden = false; }
+
+    var bn = BigInt(n), limit = bn * largest(a) * largest(b);
+    var autoP = choosePrime(n, limit);
+    $("p").placeholder = autoP === null ? "type a prime" : "auto: " + autoP.toString();
+    var ptext = $("p").value.trim(), p;
+    if (ptext === "") {
+      if (autoP === null) return stop("The numbers are too large for this page to choose a prime. Type one of the form k · " + n + " + 1.");
+      p = autoP;
+    } else {
+      if (!/^\d+$/.test(ptext)) return stop("The prime should be a whole number, or empty.");
+      p = BigInt(ptext);
+      if (Number(p) > MAX_PRIME) return stop("That prime is too large for this page to check.");
+      if (!isPrime(p)) return stop(p.toString() + " is not prime.");
+      if ((p - ONE) % bn !== ZERO) return stop(n + " does not divide p − 1 = " + (p - ONE).toString() + ", so there is no root of unity of order " + n + " mod " + p.toString() + ". Choose a prime of the form k · " + n + " + 1.");
+    }
+    var auto = chooseRoot(n, p);
+    $("w").placeholder = auto === null ? "type a root" : "auto: " + auto.w.toString();
+    var wtext = $("w").value.trim(), w, from = "";
+    if (wtext === "") {
+      if (auto === null) return stop("No root of unity was found for this prime.");
+      w = auto.w;
+      from = "  (from x = " + auto.x.toString() + ", the first number that is not a square)";
+    } else {
+      if (!/^\d+$/.test(wtext)) return stop("The root should be a whole number, or empty.");
+      w = mod(BigInt(wtext), p);
+      if (power(w, bn, p) !== ONE) return stop(w.toString() + " is not a root of unity of order " + n + ": its " + n + "th power is " + power(w, bn, p).toString() + ", not 1, mod " + p.toString() + ".");
+      if (power(w, bn / TWO, p) !== p - ONE) {
+        var early = 1, t = w;
+        while (t !== ONE) { t = t * w % p; early += 1; }
+        return stop("The powers of " + w.toString() + " return to 1 after only " + early + " steps, mod " + p.toString() + ". It needs to take exactly " + n + ".");
+      }
+    }
+
+    var wInv = power(w, bn - ONE, p), nInv = p - (p - ONE) / bn;
+    var A = evaluateAll(a, w, p), B = evaluateAll(b, w, p);
+    var C = A.map(function (v, k) { return v * B[k] % p; });
+    var D = evaluateAll(C, wInv, p);
+    var out = D.map(function (v) { return v * nInv % p; });
+
+    txt(facts, "n = " + n + ",  p = " + p.toString() + ",  w = " + w.toString() + from);
+    add(facts, "br");
+    txt(facts, "w"); add(facts, "sup", "−1"); txt(facts, " = " + wInv.toString() + ",  n"); add(facts, "sup", "−1");
+    txt(facts, " = " + p.toString() + " − " + ((p - ONE) / bn).toString() + " = " + nInv.toString());
+
+    if (n <= MAX_STEPS) {
+      $("stepsbox").hidden = false;
+      var row = function (label, values, cls, sup) {
+        var tr = add(steps, "tr", null, cls || "");
+        var th = add(tr, "th");
+        if (typeof label === "function") label(th); else txt(th, label);
+        values.forEach(function (v) { add(tr, "td", v.toString()); });
+      };
+      var ks = []; for (var q = 0; q < n; q++) ks.push(q);
+      var pw = [], pwi = [], x1 = ONE, x2 = ONE;
+      for (var r = 0; r < n; r++) { pw.push(x1); pwi.push(x2); x1 = x1 * w % p; x2 = x2 * wInv % p; }
+      row("k", ks);
+      row(function (th) { txt(th, "w"); add(th, "sup", "k"); }, pw);
+      row(function (th) { txt(th, "A(w"); add(th, "sup", "k"); txt(th, ")"); }, A);
+      row(function (th) { txt(th, "B(w"); add(th, "sup", "k"); txt(th, ")"); }, B);
+      row("C = A · B mod p", C, "key");
+      var gap = add(steps, "tr", null, "gap"); add(gap, "th");
+      row(function (th) { txt(th, "(w"); add(th, "sup", "−1"); txt(th, ")"); add(th, "sup", "k"); }, pwi);
+      row("the list C, evaluated there", D);
+      row(function (th) { txt(th, "times n"); add(th, "sup", "−1"); txt(th, ": c mod p"); }, out, "out");
+    }
+
+    var same = out.every(function (v, k) { return v === c[k]; });
+    if (same) {
+      verdict.className = "ok";
+      verdict.textContent = "The fast way gives c = " + show(out) + ", the same as the definition.";
+    } else {
+      verdict.className = "bad";
+      var big = largest(c);
+      verdict.textContent = "The fast way gives " + show(out) + ". That is the right answer mod " + p.toString() +
+        ", but the true answer has an entry as large as " + big.toString() + ", so p = " + p.toString() + " is too small to show it. Choose a prime larger than " + big.toString() + ".";
+    }
+  }
+
+  ["a", "b"].forEach(function (id) { $(id).addEventListener("input", function () { state.pick = null; render(); }); });
+  ["p", "w"].forEach(function (id) { $(id).addEventListener("input", render); });
+  render();
+})();
+</script>
+</body>
+</html>
