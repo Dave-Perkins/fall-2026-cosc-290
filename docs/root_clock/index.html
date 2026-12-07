@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Standalone copy of demos/root_clock/index.html for GitHub Pages. Regenerate it when that file changes. -->
+<style>
+  :root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  body { margin: 0; }
+  img { max-width: 100%; }
+  [hidden] { display: none !important; }
+</style>
+<title>Root of Unity Clock</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  /* Layout: the claim across the top. Left, a clock with p - 1 positions holding the powers of a
+     generator g, and a marker that walks it in steps of (p - 1)/n. Right, the choices of p, g and n,
+     the value of w, and the list of powers of w as they are visited.
+     Light only, on purpose: it is projected in a classroom. Same type as the other demos. */
+  :root {
+    --bg: #f6f7f5;
+    --surface: #ffffff;
+    --fg: #1d2420;
+    --muted: #5d6963;
+    --line: #d6dcd8;
+    --node: #eef1ee;
+    --node-line: #8e9a93;
+    --track: #dfe5e1;
+    --blue: #1c5a9e;
+    --blue-tint: #dbe7f4;
+    --red: #b83a32;
+    --red-tint: #f3dcd9;
+    --red-ink: #8a2a23;
+    --green-tint: #dcebe2;
+    --green-ink: #1f5a40;
+    --question: #e6ebe7;
+    --question-line: #c5cec8;
+    --ink-inv: #ffffff;
+    --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+    --font-mono: "IBM Plex Mono", "SF Mono", Menlo, Consolas, monospace;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.45; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 16px 40px; display: grid; gap: 14px; }
+  p { margin: 0; }
+  sup { font-size: 0.72em; line-height: 0; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 12px; min-width: 0; align-content: start; }
+  .question { background: var(--question); border-color: var(--question-line); font-size: 1.25rem; line-height: 1.4; text-wrap: pretty; }
+  .question b { font-weight: 600; }
+  .lbl { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+  .hint { color: var(--muted); font-size: 0.9rem; }
+
+  .cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 14px; align-items: start; }
+  .side { display: grid; gap: 14px; min-width: 0; }
+  @media (max-width: 760px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+
+  button, select { font: inherit; color: inherit; }
+  button { background: var(--surface); border: 1px solid var(--node-line); border-radius: 6px; padding: 0 14px; min-height: 44px; cursor: pointer; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.primary { background: var(--fg); border-color: var(--fg); color: var(--bg); font-weight: 600; }
+  button[aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: var(--bg); font-weight: 600; }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  select { background: var(--surface); border: 1px solid var(--node-line); border-radius: 6px; padding: 0 10px; min-height: 44px; font-family: var(--font-mono); }
+  .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+  .seg button { flex: 1 1 52px; font-family: var(--font-mono); font-weight: 600; padding: 0 8px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row button { flex: 1 1 110px; }
+  .field { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+  .big { font-family: var(--font-mono); font-size: 1.45rem; font-weight: 600; overflow-wrap: anywhere; line-height: 1.5; }
+  .big .w { color: var(--blue); }
+  .said { min-height: 3em; }
+  .trace { display: flex; flex-wrap: wrap; gap: 6px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; min-height: 2.2em; }
+  .trace span { background: var(--node); border-radius: 5px; padding: 3px 8px; white-space: nowrap; }
+  .trace span.home { background: var(--green-tint); color: var(--green-ink); font-weight: 600; }
+  .pairnote { background: var(--red-tint); color: var(--red-ink); border-radius: 6px; padding: 8px 10px; }
+  .oknote { background: var(--green-tint); color: var(--green-ink); border-radius: 6px; padding: 8px 10px; }
+  .trace span.early { background: var(--red-tint); color: var(--red-ink); font-weight: 600; }
+
+  svg { display: block; width: 100%; height: auto; max-width: 100%; max-height: 82vh; }
+  .track { fill: none; stroke: var(--track); stroke-width: 2; }
+  .plan { fill: none; stroke: var(--blue); stroke-width: 1.6; stroke-dasharray: 5 6; opacity: 0.55; }
+  .done { fill: none; stroke: var(--blue); stroke-width: 4; stroke-linecap: round; }
+  .pair { stroke: var(--red); stroke-width: 3; stroke-dasharray: 6 5; fill: none; }
+  .pos { fill: var(--node); stroke: var(--node-line); stroke-width: 1.5; cursor: pointer; }
+  .pos.target { fill: var(--blue-tint); stroke: var(--blue); stroke-width: 2.5; }
+  .pos.visited { fill: var(--blue); stroke: var(--blue); }
+  .pos.picked { stroke: var(--red); stroke-width: 4; }
+  .val { fill: var(--fg); font-family: var(--font-mono); font-weight: 600; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  .val.visited { fill: var(--ink-inv); }
+  .exp { fill: var(--muted); font-family: var(--font-mono); text-anchor: middle; dominant-baseline: central; }
+  .tag { fill: var(--blue); font-family: var(--font-mono); font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+  .marker { fill: none; stroke: var(--fg); stroke-width: 4; }
+  .center { fill: var(--muted); font-family: var(--font-body); text-anchor: middle; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="panel question">
+    <p>The powers of a generator <b>g</b> walk around a clock with <b>p − 1</b> positions, one position per step. Take steps of size <b>(p − 1)/n</b> instead, and you are back at 1 after exactly <b>n</b> steps. That stride is an <b>n-th root of unity</b>.</p>
+  </div>
+
+  <div class="cols">
+    <div class="panel">
+      <svg id="clock" viewBox="0 0 600 600" role="group" aria-label="The powers of g arranged around a clock"></svg>
+      <p class="said" id="said" aria-live="polite"></p>
+      <p class="hint">Inside each circle: g<sup>k</sup> mod p. Outside: the exponent k. Tap a circle to see its negative.</p>
+    </div>
+
+    <div class="side">
+      <div class="panel">
+        <span class="lbl" id="plbl">Prime p</span>
+        <div class="seg" id="pseg" role="group" aria-labelledby="plbl"></div>
+        <div class="field">
+          <label class="lbl" for="gsel">Base g</label>
+          <select id="gsel"></select>
+        </div>
+        <p class="pairnote" id="gnote" hidden></p>
+        <span class="lbl" id="nlbl">Steps to get around, n</span>
+        <div class="seg" id="nseg" role="group" aria-labelledby="nlbl"></div>
+      </div>
+
+      <div class="panel">
+        <span class="lbl">The n-th root of unity</span>
+        <p class="big" id="formula"></p>
+        <p class="oknote" id="verdict"></p>
+        <div class="row">
+          <button type="button" id="step" class="primary">Take a step</button>
+          <button type="button" id="play">Play</button>
+          <button type="button" id="reset">Start over</button>
+        </div>
+        <span class="lbl">Powers of w so far</span>
+        <div class="trace" id="trace"></div>
+      </div>
+
+      <div class="panel">
+        <button type="button" id="square">Square every point</button>
+        <p class="hint" id="squarehint"></p>
+        <p class="pairnote" id="pairnote" hidden></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  var PRIMES = [11, 13, 17, 41];
+  var C = 300, R = 205;
+  function $(id) { return document.getElementById(id); }
+  function el(name, attrs, parent, text) {
+    var e = document.createElementNS(NS, name);
+    for (var a in attrs) e.setAttribute(a, attrs[a]);
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+  // Fill an element from plain strings and {sup: "..."} pieces, optionally wrapped: {cls, parts}.
+  function rich(node, parts) {
+    clear(node);
+    parts.forEach(function (part) {
+      if (typeof part === "string") node.appendChild(document.createTextNode(part));
+      else if (part.sup != null) { var s = document.createElement("sup"); s.textContent = part.sup; node.appendChild(s); }
+      else { var sp = document.createElement("span"); sp.className = part.cls; rich(sp, part.parts); node.appendChild(sp); }
+    });
+  }
+  function powmod(b, e, p) { var r = 1; b %= p; while (e > 0) { if (e & 1) r = r * b % p; b = b * b % p; e >>= 1; } return r; }
+  function generators(p) {
+    var out = [];
+    for (var g = 2; g < p; g++) {
+      var x = g, order = 1;
+      while (x !== 1) { x = x * g % p; order++; }
+      if (order === p - 1) out.push(g);
+    }
+    return out;
+  }
+  function divisors(m) { var out = []; for (var d = 2; d <= m; d++) if (m % d === 0) out.push(d); return out; }
+  // The number of steps the powers of x take to come back to 1.
+  function order(x, p) { var y = x % p, k = 1; while (y !== 1) { y = y * x % p; k++; } return k; }
+
+  var reduce = false;
+  try { reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (err) {}
+
+  var state = { p: 17, g: 3, n: 8, j: 0, picked: null, playing: false, moving: false, squared: null };
+  var marker = null, timer = null;
+
+  function m() { return state.p - 1; }
+  function stride() { return m() / state.n; }
+  function value(k) { return powmod(state.g, ((k % m()) + m()) % m(), state.p); }
+  function w() { return value(stride()); }
+  function at(k, radius) {
+    var t = -Math.PI / 2 + 2 * Math.PI * k / m();
+    return [C + radius * Math.cos(t), C + radius * Math.sin(t)];
+  }
+
+  // ---------- controls ----------
+  function stopPlay() { state.playing = false; if (timer) { window.clearTimeout(timer); timer = null; } }
+  function restart() { stopPlay(); state.j = 0; state.moving = false; }
+  function setPrime(p) {
+    state.p = p;
+    state.g = generators(p)[0];
+    state.n = m() % 8 === 0 ? 8 : m() / 2;
+    state.picked = null; state.squared = null;
+    restart(); buildControls(); draw();
+  }
+  function buildControls() {
+    var pseg = $("pseg"), nseg = $("nseg"), gsel = $("gsel");
+    while (pseg.firstChild) pseg.removeChild(pseg.firstChild);
+    PRIMES.forEach(function (p) {
+      var b = document.createElement("button");
+      b.type = "button"; b.textContent = p; b.id = "p" + p;
+      b.setAttribute("aria-pressed", String(p === state.p));
+      b.addEventListener("click", function () { setPrime(p); });
+      pseg.appendChild(b);
+    });
+    while (gsel.firstChild) gsel.removeChild(gsel.firstChild);
+    var gens = generators(state.p);
+    [["Generators", true], ["Not generators", false]].forEach(function (kind) {
+      var group = document.createElement("optgroup");
+      group.label = kind[0];
+      for (var g = 2; g < state.p; g++) {
+        if ((gens.indexOf(g) >= 0) !== kind[1]) continue;
+        var o = document.createElement("option");
+        o.value = g; o.textContent = g; if (g === state.g) o.selected = true;
+        group.appendChild(o);
+      }
+      gsel.appendChild(group);
+    });
+    while (nseg.firstChild) nseg.removeChild(nseg.firstChild);
+    divisors(m()).forEach(function (n) {
+      var b = document.createElement("button");
+      b.type = "button"; b.textContent = n; b.id = "n" + n;
+      b.setAttribute("aria-pressed", String(n === state.n));
+      b.addEventListener("click", function () { state.n = n; state.squared = null; restart(); buildControls(); draw(); });
+      nseg.appendChild(b);
+    });
+  }
+  $("gsel").addEventListener("change", function () {
+    state.g = +$("gsel").value; state.picked = null; state.squared = null; restart(); draw();
+  });
+
+  // ---------- stepping ----------
+  function takeStep() {
+    if (state.moving || state.j >= state.n) return;
+    var from = state.j * stride(), to = from + stride();
+    if (reduce) { state.j++; draw(); afterStep(); return; }
+    state.moving = true;
+    var t0 = null, ms = Math.min(700, 260 + 60 * stride());
+    function frame(ts) {
+      if (!state.moving) return;
+      if (t0 === null) t0 = ts;
+      var u = Math.min(1, (ts - t0) / ms), ease = u * u * (3 - 2 * u);
+      var pt = at(from + (to - from) * ease, R);
+      if (marker) { marker.setAttribute("cx", pt[0]); marker.setAttribute("cy", pt[1]); }
+      if (u < 1) window.requestAnimationFrame(frame);
+      else { state.moving = false; state.j++; draw(); afterStep(); }
+    }
+    window.requestAnimationFrame(frame);
+  }
+  function afterStep() {
+    if (!state.playing) return;
+    if (state.j >= state.n) { stopPlay(); draw(); return; }
+    timer = window.setTimeout(takeStep, 450);
+  }
+  $("step").addEventListener("click", function () { stopPlay(); takeStep(); draw(); });
+  $("play").addEventListener("click", function () {
+    if (state.playing) { stopPlay(); draw(); return; }
+    if (state.j >= state.n) state.j = 0;
+    state.playing = true; draw(); takeStep();
+  });
+  $("reset").addEventListener("click", function () { state.squared = null; restart(); draw(); });
+  $("square").addEventListener("click", function () {
+    if (state.n % 2 !== 0) return;
+    state.squared = state.n;
+    state.n = state.n / 2;
+    restart(); buildControls(); draw();
+  });
+
+  // ---------- drawing ----------
+  function draw() {
+    var svg = $("clock"), M = m(), n = state.n, s = stride(), k, a, b;
+    var r = M <= 16 ? 20 : 12, fs = M <= 16 ? 16 : 11, es = M <= 16 ? 13 : 9.5;
+    clear(svg);
+    el("circle", { "class": "track", cx: C, cy: C, r: R }, svg);
+
+    // the planned n-gon, then the strides already taken
+    for (k = 0; k < n; k++) {
+      a = at(k * s, R); b = at((k + 1) * s, R);
+      el("line", { "class": k < state.j ? "done" : "plan", x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, svg);
+    }
+    if (state.picked !== null) {
+      a = at(state.picked, R); b = at(state.picked + M / 2, R);
+      el("line", { "class": "pair", x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, svg);
+    }
+
+    for (k = 0; k < M; k++) {
+      var onPath = k % s === 0, steps = k / s;
+      var visited = onPath && steps <= state.j;
+      var isPicked = state.picked !== null && (k === state.picked || k === (state.picked + M / 2) % M);
+      var cls = "pos" + (visited ? " visited" : onPath ? " target" : "") + (isPicked ? " picked" : "");
+      var pt = at(k, R);
+      var node = el("circle", { "class": cls, cx: pt[0], cy: pt[1], r: r, tabindex: "0", role: "button",
+        "aria-label": state.g + " to the power " + k + " is " + value(k) }, svg);
+      (function (pos) {
+        function pick() { state.picked = state.picked === pos ? null : pos; draw(); }
+        node.addEventListener("click", pick);
+        node.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+      })(k);
+      el("text", { "class": "val" + (visited ? " visited" : ""), x: pt[0], y: pt[1], "font-size": fs }, svg, String(value(k)));
+      var ep = at(k, R + r + 13);
+      el("text", { "class": "exp", x: ep[0], y: ep[1], "font-size": es }, svg, String(k));
+      var tag = "";
+      var minusOne = k === M / 2 && value(k) === state.p - 1;
+      if (k === s) tag = minusOne ? "w = −1" : "w";
+      else if (minusOne) tag = "−1";
+      if (tag) { var tp = at(k, R + r + (M <= 16 ? 36 : 30)); el("text", { "class": "tag", x: tp[0], y: tp[1], "font-size": M <= 16 ? 17 : 14 }, svg, tag); }
+    }
+
+    var mp = at(state.j * s, R);
+    marker = el("circle", { "class": "marker", cx: mp[0], cy: mp[1], r: r + 6 }, svg);
+    el("text", { "class": "center", x: C, y: C - 6, "font-size": 17 }, svg, "stride");
+    el("text", { "class": "center", x: C, y: C + 22, "font-size": 26, "font-weight": 600, style: "font-family: var(--font-mono); fill: var(--fg)" }, svg,
+      (M) + " / " + n + " = " + s);
+
+    // formula
+    var wv = w();
+    rich($("formula"), [{ cls: "w", parts: ["w"] }, " = " + state.g, { sup: M + "/" + n }, " = " + state.g, { sup: String(s) },
+      " ≡ ", { cls: "w", parts: [String(wv)] }, " (mod " + state.p + ")"]);
+
+    // is w really an n-th root of unity?
+    var wOrder = order(wv, state.p), good = wOrder === n, verdict = $("verdict");
+    verdict.className = good ? "oknote" : "pairnote";
+    if (good) verdict.textContent = "The powers of w first return to 1 at step " + n + ", so w is an n-th root of unity for n = " + n + ".";
+    else if (wv === 1) verdict.textContent = "w is 1 itself, so every step stays where it is. This is not a useful root of unity.";
+    else verdict.textContent = "The powers of w return to 1 after only " + wOrder + " steps, not " + n + ". This w will not do for n = " + n + ".";
+
+    // what just happened
+    var said = $("said");
+    if (state.j === 0) {
+      rich(said, ["Start at " + state.g, { sup: "0" }, " = 1. Each step moves " + s + (s === 1 ? " position" : " positions") +
+        " around the clock, which multiplies by w = " + wv + "."]);
+    } else if (state.j < n) {
+      rich(said, ["Step " + state.j + ": w", { sup: String(state.j) }, " = " + state.g, { sup: String(state.j * s) },
+        " ≡ " + value(state.j * s) + " (mod " + state.p + ")." +
+        (value(state.j * s) === 1 ? " That is 1 already, which is too early: it was supposed to take " + n + " steps." : "")]);
+    } else {
+      rich(said, ["Step " + n + " reaches position " + M + ", which is position 0 again: w", { sup: String(n) }, " = " + state.g,
+        { sup: String(M) }, " ≡ 1. " + (good ? "Back at the start after exactly " + n + " steps, and not before."
+          : "But w had already returned to 1 at step " + wOrder + ", so the " + n + " marked points hold only " + wOrder +
+            (wOrder === 1 ? " value." : " different values."))]);
+    }
+
+    // trace
+    var trace = $("trace");
+    while (trace.firstChild) trace.removeChild(trace.firstChild);
+    for (k = 0; k <= state.j; k++) {
+      var chip = document.createElement("span");
+      if (k > 0 && value(k * s) === 1) chip.className = (k === n && good) ? "home" : "early";
+      rich(chip, ["w", { sup: String(k) }, " = " + value(k * s)]);
+      trace.appendChild(chip);
+    }
+
+    // what goes wrong with a base that is not a generator
+    var gOrder = order(state.g, state.p), gnote = $("gnote");
+    gnote.hidden = gOrder === M;
+    if (gOrder < M) {
+      gnote.textContent = state.g + " is not a generator mod " + state.p + ". Its powers return to 1 after " + gOrder +
+        (gOrder === 1 ? " step" : " steps") + ", so the clock repeats itself " + (M / gOrder) + " times and never shows " +
+        (M - gOrder) + " of the " + M + " nonzero numbers.";
+    }
+
+    // buttons
+    $("step").disabled = state.j >= n;
+    $("play").textContent = state.playing ? "Pause" : "Play";
+    $("square").disabled = n % 2 !== 0;
+    var sh = $("squarehint");
+    if (state.squared) {
+      sh.textContent = "Squaring doubles every exponent, so the " + state.squared + " points landed on these " + n +
+        ", two on each. The new stride is twice the old one, and the new w is the old w squared.";
+    } else if (n % 2 !== 0) {
+      sh.textContent = "With an odd n the points have no opposites, so squaring only shuffles them. Halving needs an even n.";
+    } else {
+      sh.textContent = "Squaring a point doubles its exponent. See what that does to the " + n + " marked points.";
+    }
+
+    // the negative of a tapped point
+    var note = $("pairnote");
+    if (state.picked === null) note.hidden = true;
+    else {
+      var x = value(state.picked), y = value(state.picked + M / 2);
+      note.hidden = false;
+      if ((x + y) % state.p === 0) {
+        note.textContent = x + " and " + y + " sit opposite each other, and " + x + " + " + y + " = " + state.p +
+          " ≡ 0. So " + y + " is −" + x + " mod " + state.p + ": going half way around multiplies by −1.";
+      } else {
+        note.textContent = x + " and " + y + " sit opposite each other, but " + x + " + " + y + " = " + (x + y) +
+          " is not a multiple of " + state.p + ", so they are not negatives. With this base, going half way around multiplies by " +
+          value(M / 2) + ", not by −1.";
+      }
+    }
+  }
+
+  buildControls();
+  draw();
+})();
+</script>
+</body>
+</html>
