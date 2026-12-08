@@ -77,6 +77,16 @@ def is_prime(m):
     return True
 
 # ---------------------------------------------------------------------------
+# The function that performs NTT:
+# ---------------------------------------------------------------------------
+
+def fast_cyclic_convolution(a, b, w, p):
+    A = evaluate_at_roots(a, w, p)
+    B = evaluate_at_roots(b, w, p)
+    C = [x * y % p for x, y in zip(A, B)]
+    return recover_coefficients(C, w, p)
+
+# ---------------------------------------------------------------------------
 # Your functions to write:
 # ---------------------------------------------------------------------------
 
@@ -92,9 +102,6 @@ def evaluate_at_roots(a, w, p):
 def recover_coefficients(values, w, p):
     pass
 
-def fast_cyclic_convolution(a, b, w, p):
-    pass
-
 # ---------------------------------------------------------------------------
 # Do not change anything below this line.
 # ---------------------------------------------------------------------------
@@ -108,8 +115,7 @@ def run_test(number, test):
     print(f"  b = {show(b)}")
 
     a, b = pad(a, n), pad(b, n)
-    p = choose_prime(n, n * max(a) * max(b))
-
+    # p = choose_prime(n, n * max(a) * max(b))
     # c = fast_cyclic_convolution(a, b, w, p)
     # print(f"  c = {show(c)}")
     # if trim(c) == trim(test["c"]):
