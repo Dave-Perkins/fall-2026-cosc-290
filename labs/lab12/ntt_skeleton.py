@@ -113,13 +113,15 @@ def run_test(number, test):
     print(f"Test {number}")
     print(f"  a = {show(a)}")
     print(f"  b = {show(b)}")
-
     a, b = pad(a, n), pad(b, n)
+
+    # Uncomment these as you progress:
     # p = choose_prime(n, n * max(a) * max(b))
+    # w = root_of_unity(n, p)
     # c = fast_cyclic_convolution(a, b, w, p)
     # print(f"  c = {show(c)}")
     # if trim(c) == trim(test["c"]):
-    #     print(f"  PASSED  {seconds:.3f} s")
+    #     print(f"  PASSED")
     #     return True
     # print(f"  FAILED: expected {show(test['c'])}")
     return False
