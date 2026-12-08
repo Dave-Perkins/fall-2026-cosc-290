@@ -96,8 +96,16 @@ def root_of_unity(n, p):
     pass
 
 def evaluate_at_roots(a, w, p):
-    # Put or write your recursive code here.  It should set n = len(a), and
-    # the lists evens and odds that come back from the two recursive calls.
+    # Write the first part yourself.  It should:
+    #   - set n = len(a), and return [a[0] % p] when n is 1
+    #   - set evens to what evaluate_at_roots returns for the even-index
+    #     coefficients a[0::2], using the root w * w % p
+    #   - set odds the same way, for the odd-index coefficients a[1::2]
+    #
+    # evens and odds are lists of VALUES, each n/2 long: evens[k] is the
+    # even-index polynomial evaluated at (w^2)^k.  The loop below combines
+    # them into the n values of A.
+
     values = [0] * n
     x = 1                                        # w^k
     for k in range(n // 2):
