@@ -97,14 +97,19 @@ def root_of_unity(n, p):
     pass
 
 def evaluate_at_roots(a, w, p):
-    pass
+    # Put or write your recursive code here; 
+    # the code I'm providing will create the desired list of values:
+    values = [0] * n
+    x = 1                                        # w^k
+    for k in range(n // 2):
+        t = x * odd[k] % p
+        values[k] = (even[k] + t) % p            # A(x)
+        values[k + n // 2] = (even[k] - t) % p   # A(-x)
+        x = x * w % p
+    return values
 
 def recover_coefficients(values, w, p):
     pass
-
-# ---------------------------------------------------------------------------
-# Do not change anything below this line.
-# ---------------------------------------------------------------------------
 
 def run_test(number, test):
     """ Run one test from the file and print what happened. True if it passed. """
@@ -125,6 +130,10 @@ def run_test(number, test):
     #     return True
     # print(f"  FAILED: expected {show(test['c'])}")
     return False
+
+# ---------------------------------------------------------------------------
+# Do not change anything below this line.
+# ---------------------------------------------------------------------------
 
 def main():
     here = Path(__file__).parent
