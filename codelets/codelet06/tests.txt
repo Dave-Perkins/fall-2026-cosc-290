@@ -1,0 +1,40 @@
+# Tests for Codelet 06. Run them with:  python3 evaluate.py
+#
+# Each test is a list of coefficients (constant term first), an x, and the
+# value of the polynomial there. A blank line ends a test.
+
+# A constant: no recursion needed.
+a = 7
+x = 5
+value = 7
+
+# 3 + 4x at x = 2.
+a = 3 4
+x = 2
+value = 11
+
+# The example from the lab: 2 + 5x + 3x^2 + x^3 + 4x^4.
+a = 2 5 3 1 4
+x = 1
+value = 15
+
+a = 2 5 3 1 4
+x = 2
+value = 96
+
+# A list of odd length: 1 + 2x + 3x^2 at x = 3.
+a = 1 2 3
+x = 3
+value = 34
+
+# Negative numbers: -1 + 2x - 3x^2 at x = -2.
+a = -1 2 -3
+x = -2
+value = -17
+
+# Eight coefficients.
+a = 3 1 4 1 5 9 2 6
+x = 2
+value = 1293
+
+# Add a test of your own here.
