@@ -20,8 +20,6 @@ that is expected; a blank line ends a test, and anything after a # is ignored:
 Usage:
     python3 evaluate.py              runs the tests in tests.txt
     python3 evaluate.py xyz.txt      runs the tests in another file (xyz.txt)
-
-When your tests pass, run  python3 check.py  for the full set of checks.
 """
 
 import argparse
